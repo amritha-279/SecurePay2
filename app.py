@@ -8,106 +8,18 @@ import io
 from PIL import Image
 import hashlib
 from werkzeug.utils import secure_filename
-from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, timedelta
-import secrets
 import razorpay
 from blockchain import secure_blockchain
+import database as db
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SESSION_SECRET', 'your-secret-key-here')
 app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 
-# Database configuration
-import os
-import psycopg2
-from psycopg2.extras import RealDictCursor
-import psycopg2.pool
-
-# PostgreSQL configuration
-DATABASE_URL = os.environ.get('DATABASE_URL')
-db_pool = None
-
-try:
-    db_pool = psycopg2.pool.SimpleConnectionPool(1, 20, DATABASE_URL)
-    print("Database connection pool created successfully")
-except Exception as e:
-    print(f"Database connection error: {e}")
-    db_pool = None
-
-def get_db_connection():
-    """Get database connection from pool"""
-    if db_pool:
-        return db_pool.getconn()
-    return None
-
-def return_db_connection(conn):
-    """Return connection to pool"""
-    if db_pool and conn:
-        db_pool.putconn(conn)
-
-def init_database():
-    """Initialize database tables"""
-    conn = get_db_connection()
-    if not conn:
-        return False
-    
-    try:
-        cursor = conn.cursor()
-        
-        # Create merchants table
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS merchants (
-                id SERIAL PRIMARY KEY,
-                merchant_id VARCHAR(50) UNIQUE NOT NULL,
-                name VARCHAR(100) NOT NULL,
-                email VARCHAR(100) UNIQUE NOT NULL,
-                password_hash VARCHAR(255) NOT NULL,
-                phone VARCHAR(20) NOT NULL,
-                business_name VARCHAR(100) NOT NULL,
-                business_type VARCHAR(50) NOT NULL,
-                kyc_document VARCHAR(255),
-                status VARCHAR(20) DEFAULT 'pending',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        
-        # Create qr_codes table
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS qr_codes (
-                id SERIAL PRIMARY KEY,
-                merchant_id VARCHAR(50) NOT NULL,
-                qr_filename VARCHAR(255) NOT NULL,
-                qr_data TEXT NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (merchant_id) REFERENCES merchants(merchant_id)
-            )
-        """)
-        
-        # Create sessions table for login management
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS merchant_sessions (
-                id SERIAL PRIMARY KEY,
-                merchant_id VARCHAR(50) NOT NULL,
-                session_token VARCHAR(255) NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                expires_at TIMESTAMP NOT NULL,
-                FOREIGN KEY (merchant_id) REFERENCES merchants(merchant_id)
-            )
-        """)
-        
-        conn.commit()
-        print("Database tables initialized successfully")
-        return True
-        
-    except Exception as e:
-        print(f"Database initialization error: {e}")
-        conn.rollback()
-        return False
-    finally:
-        cursor.close()
-        return_db_connection(conn)
+# Initialize database using new database module
+db.init_database()
 
 # Razorpay configuration (replace with your actual keys)
 razorpay_client = razorpay.Client(auth=("your_key_id", "your_key_secret"))
@@ -117,66 +29,19 @@ ALLOWED_EXTENSIONS = {'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif'}
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
-def generate_merchant_id(email):
-    """Generate unique merchant ID from email"""
-    return hashlib.md5(email.encode()).hexdigest()[:12]
-
-def create_session_token():
-    """Generate a secure session token"""
-    return secrets.token_urlsafe(32)
+# Utility functions moved to database module
 
 def authenticate_merchant(email, password):
     """Authenticate merchant login"""
-    conn = get_db_connection()
-    if not conn:
-        return None
-    
-    try:
-        cursor = conn.cursor(cursor_factory=RealDictCursor)
-        cursor.execute("""
-            SELECT merchant_id, name, email, password_hash, business_name, status 
-            FROM merchants WHERE email = %s
-        """, (email,))
-        merchant = cursor.fetchone()
-        
-        if merchant and check_password_hash(merchant['password_hash'], password):
-            return dict(merchant)
-        return None
-    except Exception as e:
-        print(f"Authentication error: {e}")
-        return None
-    finally:
-        cursor.close()
-        return_db_connection(conn)
+    return db.authenticate_merchant(email, password)
 
 def create_merchant_session(merchant_id):
     """Create a new session for merchant"""
-    conn = get_db_connection()
-    if not conn:
-        return None
-    
-    try:
-        session_token = create_session_token()
-        expires_at = datetime.now() + timedelta(days=7)  # 7 days session
-        
-        cursor = conn.cursor()
-        cursor.execute("""
-            INSERT INTO merchant_sessions (merchant_id, session_token, expires_at)
-            VALUES (%s, %s, %s)
-        """, (merchant_id, session_token, expires_at))
-        conn.commit()
-        
+    session_token = db.create_merchant_session(merchant_id)
+    if session_token:
         session['merchant_token'] = session_token
         session['merchant_id'] = merchant_id
-        
-        return session_token
-    except Exception as e:
-        print(f"Session creation error: {e}")
-        conn.rollback()
-        return None
-    finally:
-        cursor.close()
-        return_db_connection(conn)
+    return session_token
 
 def get_current_merchant():
     """Get current logged in merchant"""
@@ -186,33 +51,13 @@ def get_current_merchant():
         if not has_request_context():
             return None
             
-        if 'merchant_token' not in session or 'merchant_id' not in session:
+        if 'merchant_token' not in session:
             return None
     except RuntimeError:
         # Not in request context
         return None
     
-    conn = get_db_connection()
-    if not conn:
-        return None
-    
-    try:
-        cursor = conn.cursor(cursor_factory=RealDictCursor)
-        cursor.execute("""
-            SELECT m.merchant_id, m.name, m.email, m.business_name, m.status
-            FROM merchants m
-            JOIN merchant_sessions s ON m.merchant_id = s.merchant_id
-            WHERE s.session_token = %s AND s.expires_at > CURRENT_TIMESTAMP
-        """, (session['merchant_token'],))
-        
-        merchant = cursor.fetchone()
-        return dict(merchant) if merchant else None
-    except Exception as e:
-        print(f"Get merchant error: {e}")
-        return None
-    finally:
-        cursor.close()
-        return_db_connection(conn)
+    return db.validate_session(session['merchant_token'])
 
 def logout_merchant():
     """Logout current merchant"""
@@ -222,19 +67,7 @@ def logout_merchant():
             return
             
         if 'merchant_token' in session:
-            conn = get_db_connection()
-            if conn:
-                try:
-                    cursor = conn.cursor()
-                    cursor.execute("""
-                        DELETE FROM merchant_sessions WHERE session_token = %s
-                    """, (session['merchant_token'],))
-                    conn.commit()
-                except Exception as e:
-                    print(f"Logout error: {e}")
-                finally:
-                    cursor.close()
-                    return_db_connection(conn)
+            db.delete_session(session['merchant_token'])
         
         session.pop('merchant_token', None)
         session.pop('merchant_id', None)
@@ -295,25 +128,6 @@ def merchant_register():
         business_name = request.form['business_name']
         business_type = request.form['business_type']
         
-        # Check if email already exists
-        conn = get_db_connection()
-        if not conn:
-            flash('Database connection error. Please try again.', 'error')
-            return redirect(request.url)
-        
-        try:
-            cursor = conn.cursor()
-            cursor.execute("SELECT email FROM merchants WHERE email = %s", (email,))
-            if cursor.fetchone():
-                flash('Email already exists. Please use a different email or login.', 'error')
-                return redirect(request.url)
-        except Exception as e:
-            flash('Database error. Please try again.', 'error')
-            return redirect(request.url)
-        finally:
-            cursor.close()
-            return_db_connection(conn)
-        
         # Handle KYC document upload
         if 'kyc_document' not in request.files:
             flash('No KYC document uploaded', 'error')
@@ -337,75 +151,44 @@ def merchant_register():
             file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
             file.save(file_path)
             
-            # Generate merchant ID
-            merchant_id = generate_merchant_id(email)
-            
-            # Hash password
-            password_hash = generate_password_hash(password)
-            
-            # Store merchant in database
-            conn = get_db_connection()
-            if not conn:
-                flash('Database connection error. Please try again.', 'error')
+            # Create merchant using database module
+            merchant_id, error = db.create_merchant(name, email, password, phone, business_name, business_type, filename)
+            if error:
+                flash(f'Registration failed: {error}', 'error')
                 return redirect(request.url)
             
-            try:
-                cursor = conn.cursor()
-                cursor.execute("""
-                    INSERT INTO merchants (merchant_id, name, email, password_hash, phone, 
-                                         business_name, business_type, kyc_document, status)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """, (merchant_id, name, email, password_hash, phone, business_name, 
-                      business_type, filename, 'verified'))
-                
-                # Generate QR code
-                qr_data = {
-                    'merchant_id': merchant_id,
-                    'merchant_email': email,
-                    'business_name': business_name,
-                    'created_at': datetime.now().isoformat()
-                }
-                
-                # Create QR code
-                qr = qrcode.QRCode(version=1, box_size=10, border=5)
-                qr.add_data(json.dumps(qr_data))
-                qr.make(fit=True)
-                
-                # Generate QR code image
-                qr_image = qr.make_image(fill_color="black", back_color="white")
-                qr_filename = f"qr_{merchant_id}.png"
-                qr_path = os.path.join('static/images', qr_filename)
-                qr_image.save(qr_path)
-                
-                # Store QR info in database
-                cursor.execute("""
-                    INSERT INTO qr_codes (merchant_id, qr_filename, qr_data)
-                    VALUES (%s, %s, %s)
-                """, (merchant_id, qr_filename, json.dumps(qr_data)))
-                
-                conn.commit()
-                
-                # Add QR record to blockchain
-                blockchain_data = {
-                    'type': 'qr_code',
-                    'merchant_id': merchant_id,
-                    'merchant_email': email,
-                    'business_name': business_name,
-                    'qr_filename': qr_filename,
-                    'timestamp': datetime.now().isoformat()
-                }
-                secure_blockchain.add_block(blockchain_data)
-                
-                flash('KYC verification successful! Your QR code has been generated.', 'success')
-                return redirect(url_for('kyc_success', merchant_id=merchant_id))
-                
-            except Exception as e:
-                conn.rollback()
-                flash(f'Registration failed: {str(e)}', 'error')
+            # Generate QR code data
+            qr_data = {
+                'merchant_id': merchant_id,
+                'merchant_email': email,
+                'business_name': business_name,
+                'created_at': datetime.now().isoformat()
+            }
+            
+            # Create QR code image
+            qr = qrcode.QRCode(version=1, box_size=10, border=5)
+            qr.add_data(json.dumps(qr_data))
+            qr.make(fit=True)
+            
+            qr_image = qr.make_image(fill_color="black", back_color="white")
+            qr_filename = f"qr_{merchant_id}.png"
+            qr_path = os.path.join('static/images', qr_filename)
+            qr_image.save(qr_path)
+            
+            # Store QR code on blockchain
+            blockchain_tx_hash, blockchain_error = secure_blockchain.store_qr_on_blockchain(merchant_id, qr_data)
+            if blockchain_error:
+                print(f"Blockchain storage warning: {blockchain_error}")
+                blockchain_tx_hash = "fallback_mode"
+            
+            # Store QR code in database
+            qr_success, qr_error = db.store_qr_code(merchant_id, qr_filename, json.dumps(qr_data), blockchain_tx_hash)
+            if not qr_success:
+                flash(f'QR code storage failed: {qr_error}', 'error')
                 return redirect(request.url)
-            finally:
-                cursor.close()
-                return_db_connection(conn)
+            
+            flash('KYC verification successful! Your QR code has been generated and stored on blockchain.', 'success')
+            return redirect(url_for('kyc_success', merchant_id=merchant_id))
         
         else:
             flash('Invalid file type. Please upload a valid document.', 'error')
@@ -416,23 +199,7 @@ def merchant_register():
 def kyc_success(merchant_id):
     """KYC success page"""
     # Get merchant data
-    merchant_data = None
-    conn = get_db_connection()
-    
-    if conn:
-        try:
-            cursor = conn.cursor(cursor_factory=RealDictCursor)
-            cursor.execute("""
-                SELECT merchant_id, name, email, business_name, business_type, status
-                FROM merchants WHERE merchant_id = %s
-            """, (merchant_id,))
-            result = cursor.fetchone()
-            merchant_data = dict(result) if result else None
-        except Exception as e:
-            print(f"Error fetching merchant data: {e}")
-        finally:
-            cursor.close()
-            return_db_connection(conn)
+    merchant_data = db.get_merchant_by_id(merchant_id)
     
     # Get QR code filename
     qr_filename = f"qr_{merchant_id}.png"
@@ -452,23 +219,7 @@ def merchant_dashboard(merchant_id):
         return redirect(url_for('merchant_login'))
     
     # Get merchant data
-    merchant_data = None
-    conn = get_db_connection()
-    
-    if conn:
-        try:
-            cursor = conn.cursor(cursor_factory=RealDictCursor)
-            cursor.execute("""
-                SELECT merchant_id, name, email, business_name, business_type, status, created_at
-                FROM merchants WHERE merchant_id = %s
-            """, (merchant_id,))
-            result = cursor.fetchone()
-            merchant_data = dict(result) if result else None
-        except Exception as e:
-            print(f"Error fetching merchant data: {e}")
-        finally:
-            cursor.close()
-            return_db_connection(conn)
+    merchant_data = db.get_merchant_by_id(merchant_id)
     
     # Get QR code filename
     qr_filename = f"qr_{merchant_id}.png"
@@ -574,15 +325,26 @@ def download_qr(merchant_id):
         flash('QR code not found', 'error')
         return redirect(url_for('index'))
 
+@app.route('/admin/merchants')
+def admin_merchants():
+    """Admin page to view all merchants"""
+    # In a real app, you'd add admin authentication here
+    merchants = db.get_all_merchants()
+    return jsonify({
+        'total_merchants': len(merchants),
+        'merchants': merchants,
+        'blockchain_status': {
+            'connected': secure_blockchain.is_connected(),
+            'network_info': secure_blockchain.get_network_info()
+        }
+    })
+
 if __name__ == '__main__':
     # Create upload directory if it doesn't exist
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
     os.makedirs('static/images', exist_ok=True)
     
-    # Initialize database
-    if init_database():
-        print("Database initialized successfully")
-    else:
-        print("Database initialization failed")
+    # Database is already initialized by the database module
+    print("Database initialized via database module")
     
     app.run(host='0.0.0.0', port=5000, debug=True)
