@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Merchant Dashboard - SecurePay</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1 class="logo"><a href="{{ url_for('index') }}">SecurePay</a></h1>
+            <p class="tagline">Merchant Dashboard</p>
+        </header>
+
+        <main class="main-content">
+            <div class="dashboard-container">
+                {% if merchant_data %}
+                <div class="welcome-section">
+                    <h2>Welcome, {{ merchant_data.business_name }}!</h2>
+                    <p>Manage your secure payment system from here.</p>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="dashboard-card">
+                        <h3>Business Information</h3>
+                        <div class="info-list">
+                            <div class="info-item">
+                                <strong>Business Name:</strong> {{ merchant_data.business_name }}
+                            </div>
+                            <div class="info-item">
+                                <strong>Owner:</strong> {{ merchant_data.name }}
+                            </div>
+                            <div class="info-item">
+                                <strong>Merchant ID:</strong> {{ merchant_data.merchant_id }}
+                            </div>
+                            <div class="info-item">
+                                <strong>Email:</strong> {{ merchant_data.email }}
+                            </div>
+                            <div class="info-item">
+                                <strong>Phone:</strong> {{ merchant_data.phone }}
+                            </div>
+                            <div class="info-item">
+                                <strong>Business Type:</strong> {{ merchant_data.business_type|title }}
+                            </div>
+                            <div class="info-item">
+                                <strong>Status:</strong> 
+                                <span class="status-verified">{{ merchant_data.status|title }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-card">
+                        <h3>Your QR Code</h3>
+                        <p>Display this QR code at your business for customer payments.</p>
+                        
+                        <div class="qr-display">
+                            <img src="{{ url_for('static', filename='images/' + qr_filename) }}" 
+                                 alt="Merchant QR Code" class="qr-image">
+                        </div>
+
+                        <div class="qr-actions">
+                            <a href="{{ url_for('download_qr', merchant_id=merchant_data.merchant_id) }}" 
+                               class="btn btn-primary">Download QR</a>
+                            <button onclick="printQR()" class="btn btn-secondary">Print QR</button>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-card">
+                        <h3>Payment Statistics</h3>
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <div class="stat-number">0</div>
+                                <div class="stat-label">Total Transactions</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-number">₹0</div>
+                                <div class="stat-label">Total Revenue</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-number">0</div>
+                                <div class="stat-label">Today's Payments</div>
+                            </div>
+                        </div>
+                        <p class="stats-note">Statistics will update as customers make payments</p>
+                    </div>
+
+                    <div class="dashboard-card">
+                        <h3>Security Features</h3>
+                        <div class="feature-list">
+                            <div class="feature-item">
+                                <span class="feature-icon">🔐</span>
+                                <span>Blockchain Protected</span>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feature-icon">✅</span>
+                                <span>KYC Verified</span>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feature-icon">🔄</span>
+                                <span>Real-time Validation</span>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feature-icon">🛡️</span>
+                                <span>Tamper Proof</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="error-message">
+                    <h2>Merchant not found</h2>
+                    <p>Please check your merchant ID or register again.</p>
+                    <a href="{{ url_for('merchant_register') }}" class="btn btn-primary">Register Now</a>
+                </div>
+                {% endif %}
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p>&copy; 2024 SecurePay. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script>
+        function printQR() {
+            const qrImage = document.querySelector('.qr-image');
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                    <head>
+                        <title>SecurePay QR Code</title>
+                        <style>
+                            body { text-align: center; font-family: Arial, sans-serif; }
+                            img { max-width: 300px; margin: 20px; }
+                            h2 { color: #333; }
+                        </style>
+                    </head>
+                    <body>
+                        <h2>SecurePay - Merchant QR Code</h2>
+                        <img src="${qrImage.src}" alt="QR Code">
+                        <p>Scan to make secure payments</p>
+                    </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        }
+    </script>
+</body>
+</html>

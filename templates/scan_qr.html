@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scan QR Code - SecurePay</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1 class="logo"><a href="{{ url_for('index') }}">SecurePay</a></h1>
+            <p class="tagline">Scan QR Code for Payment</p>
+        </header>
+
+        <main class="main-content">
+            <div class="scanner-container">
+                <h2>Scan Merchant QR Code</h2>
+                <p class="scanner-description">Position the QR code within the frame to scan</p>
+
+                <div id="scanner-section">
+                    <div class="camera-container">
+                        <video id="video" autoplay playsinline></video>
+                        <canvas id="canvas" style="display: none;"></canvas>
+                        <div class="scanner-overlay">
+                            <div class="scanner-frame"></div>
+                        </div>
+                    </div>
+
+                    <div class="scanner-controls">
+                        <button id="start-camera" class="btn btn-primary">Start Camera</button>
+                        <button id="stop-camera" class="btn btn-secondary" style="display: none;">Stop Camera</button>
+                    </div>
+                </div>
+
+                <div id="result-section" style="display: none;">
+                    <div class="result-container">
+                        <h3>Scan Result</h3>
+                        <div id="result-message" class="result-message"></div>
+                        <div id="payment-section" style="display: none;">
+                            <div class="merchant-info">
+                                <h4>Merchant Details</h4>
+                                <div id="merchant-details"></div>
+                            </div>
+                            <button id="proceed-payment" class="btn btn-primary">Proceed to Payment</button>
+                        </div>
+                        <button id="scan-again" class="btn btn-secondary">Scan Another QR</button>
+                    </div>
+                </div>
+
+                <div class="instructions">
+                    <h4>How to Scan:</h4>
+                    <ul>
+                        <li>Click "Start Camera" to begin scanning</li>
+                        <li>Point your camera at the merchant's QR code</li>
+                        <li>Hold steady until the code is detected</li>
+                        <li>Follow the prompts to complete payment</li>
+                    </ul>
+                </div>
+
+                <div class="security-notice">
+                    <div class="security-icon">🔐</div>
+                    <p><strong>Security Notice:</strong> All QR codes are verified against our blockchain for your safety. Only scan QR codes from verified SecurePay merchants.</p>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p>&copy; 2024 SecurePay. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/qr-scanner.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

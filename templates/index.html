@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecurePay - Secure Payment Platform</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1 class="logo">SecurePay</h1>
+            <p class="tagline">Secure. Reliable. Blockchain-Protected.</p>
+        </header>
+
+        <main class="main-content">
+            <div class="welcome-section">
+                <h2>Welcome to SecurePay</h2>
+                <p>Choose your role to get started with our secure payment platform</p>
+            </div>
+
+            <div class="role-selection">
+                <div class="role-card">
+                    <div class="role-icon">👤</div>
+                    <h3>I'm a User</h3>
+                    <p>Scan QR codes to make secure payments</p>
+                    <a href="{{ url_for('user_home') }}" class="btn btn-primary">Scan QR Code</a>
+                </div>
+
+                <div class="role-card">
+                    <div class="role-icon">🏪</div>
+                    <h3>I'm a Merchant</h3>
+                    <p>Register your business and get verified QR codes</p>
+                    <a href="{{ url_for('merchant_home') }}" class="btn btn-secondary">Register Business</a>
+                </div>
+            </div>
+
+            <div class="features-section">
+                <h3>Why Choose SecurePay?</h3>
+                <div class="features-grid">
+                    <div class="feature">
+                        <div class="feature-icon">🔐</div>
+                        <h4>Blockchain Security</h4>
+                        <p>All QR codes are verified against our tamper-proof blockchain</p>
+                    </div>
+                    <div class="feature">
+                        <div class="feature-icon">✅</div>
+                        <h4>KYC Verified</h4>
+                        <p>All merchants undergo strict KYC verification for your safety</p>
+                    </div>
+                    <div class="feature">
+                        <div class="feature-icon">⚡</div>
+                        <h4>Instant Payments</h4>
+                        <p>Quick and seamless payment processing through UPI</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p>&copy; 2024 SecurePay. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

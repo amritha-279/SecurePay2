@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KYC Success - SecurePay</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1 class="logo"><a href="{{ url_for('index') }}">SecurePay</a></h1>
+            <p class="tagline">KYC Verification Successful</p>
+        </header>
+
+        <main class="main-content">
+            <div class="success-container">
+                <div class="success-icon">✅</div>
+                <h2>Congratulations!</h2>
+                <p class="success-message">Your KYC verification has been completed successfully.</p>
+
+                {% if merchant_data %}
+                <div class="merchant-info">
+                    <h3>Your Business Details</h3>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <strong>Business Name:</strong> {{ merchant_data.business_name }}
+                        </div>
+                        <div class="info-item">
+                            <strong>Merchant ID:</strong> {{ merchant_data.merchant_id }}
+                        </div>
+                        <div class="info-item">
+                            <strong>Email:</strong> {{ merchant_data.email }}
+                        </div>
+                        <div class="info-item">
+                            <strong>Status:</strong> <span class="status-verified">Verified</span>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="qr-section">
+                    <h3>Your Secure QR Code</h3>
+                    <p>This QR code is blockchain-protected and ready for customer payments.</p>
+                    
+                    <div class="qr-display">
+                        <img src="{{ url_for('static', filename='images/' + qr_filename) }}" 
+                             alt="Merchant QR Code" class="qr-image">
+                    </div>
+
+                    <div class="qr-actions">
+                        <a href="{{ url_for('download_qr', merchant_id=merchant_id) }}" 
+                           class="btn btn-primary">Download QR Code</a>
+                        <a href="{{ url_for('merchant_dashboard', merchant_id=merchant_id) }}" 
+                           class="btn btn-secondary">Go to Dashboard</a>
+                    </div>
+                </div>
+
+                <div class="instructions">
+                    <h4>Next Steps:</h4>
+                    <ul>
+                        <li>Download and print your QR code</li>
+                        <li>Display it at your business location</li>
+                        <li>Customers can scan to make secure payments</li>
+                        <li>Access your dashboard to manage your account</li>
+                    </ul>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p>&copy; 2024 SecurePay. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
