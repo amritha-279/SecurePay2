@@ -39,3 +39,10 @@ SecurePay is a Flask-based payment platform that provides blockchain-verified QR
 - Configured PostgreSQL database
 - Set up Flask workflow on port 5000
 - Configured deployment with gunicorn
+- **Major Enhancement**: Created database.py module for centralized PostgreSQL operations
+- **Blockchain Integration**: Replaced custom blockchain with Web3.py and Polygon Amoy testnet (Chain ID: 80002)
+- **Registration Fix**: Fixed merchant registration form to properly save data and generate QR codes
+- **Admin Functionality**: Added /admin/merchants route to view all registered merchants from PostgreSQL
+- **Code Architecture**: Improved separation of concerns with modular design (app.py, database.py, blockchain.py)
+- **QR Code Generation**: Functional QR code creation with blockchain metadata storage
+- **Session Management**: Proper merchant authentication and session handling
